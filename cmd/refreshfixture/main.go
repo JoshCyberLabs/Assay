@@ -133,7 +133,7 @@ func checkVerdictChange(ctx context.Context, root, subject string, changes []fix
 	if err != nil {
 		return "", "", fmt.Errorf("create temp dir: %w", err)
 	}
-	defer os.RemoveAll(tempDir)
+	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	subjectTempDir := filepath.Join(tempDir, subject)
 	if err := copyDir(filepath.Join(root, subject), subjectTempDir); err != nil {
@@ -147,10 +147,10 @@ func checkVerdictChange(ctx context.Context, root, subject string, changes []fix
 		}
 		dest := filepath.Join(subjectTempDir, rel)
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return "", "", err
+			return "", "", fmt.Errorf("create %s: %w", filepath.Dir(dest), err)
 		}
 		if err := os.WriteFile(dest, c.New, 0o644); err != nil {
-			return "", "", err
+			return "", "", fmt.Errorf("write %s: %w", dest, err)
 		}
 	}
 
@@ -168,7 +168,7 @@ func checkVerdictChange(ctx context.Context, root, subject string, changes []fix
 
 // copyDir recursively copies the contents of src to dst.
 func copyDir(src, dst string) error {
-	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -189,6 +189,10 @@ func copyDir(src, dst string) error {
 		}
 		return nil
 	})
+	if err != nil {
+		return fmt.Errorf("copy %s: %w", src, err)
+	}
+	return nil
 }
 
 // annotateVerdictChange appends a verdict-change note to PROVENANCE.md for
